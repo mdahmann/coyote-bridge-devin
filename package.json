@@ -6,6 +6,9 @@
   "type": "module",
   "engines": { "node": ">=22.13.0" },
   "scripts": {
+    "demo": "node build.mjs && node scripts/demo.mjs",
+    "manifest": "node scripts/manifest.mjs --write",
+    "verify": "node scripts/manifest.mjs && npm test && npm run build && npm run smoke && node scripts/demo.mjs",
     "build": "node build.mjs",
     "test": "node --test tests/*.test.mjs",
     "smoke": "node --test smoke/*.test.mjs"

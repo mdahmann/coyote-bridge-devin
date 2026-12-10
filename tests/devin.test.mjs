@@ -363,3 +363,30 @@ test('ambiguous upstream sends never report acceptance or auto-retry; same-key r
   });
   assert.equal(api.queued.size, 1);
 });
+
+test('Markdown hard breaks on a newer brief never expose the previous task', async t => {
+  const api = fakeApi(t), env = environment();
+  const earlier = comment('earlier', marked('Superseded'), -100);
+  for (const suffix of ['  \n', '\t\r\n']) {
+    const publish = text => comment('next', marked(text).replace('\n', suffix));
+    api.reads.set(commentsPath, { items: [earlier, publish('[Withdrawn]')] });
+    assert.equal(outcome(await read(env)).brief, null);
+    api.reads.set(commentsPath, { items: [publish('Check again'), earlier] });
+    assert.equal(outcome(await read(env)).brief.text, 'Check again');
+    api.reads.set(commentsPath, { items: [earlier, comment('broken', '[External task brief v1]' + suffix + 'No close')] });
+    assert.equal(errorCode(await read(env)), 'brief_malformed');
+  }
+});
+
+test('a conflicting queued flag or missing replay flag cannot turn into a positive claim', async t => {
+  const api = fakeApi(t), env = environment();
+  for (const queued of [false, 'true', null]) {
+    api.sends.set(captains[0], receipt => Response.json({ ...receipt, queued }));
+    assert.equal(errorCode(await send(env, { code: 'LMP-1' })), 'receipt_unconfirmed');
+  }
+  api.sends.set(captains[0], receipt => Response.json({ messageId: receipt.id, status: 'queued' }));
+  assert.deepEqual(outcome(await send(env, { code: 'LMP-1' })), {
+    queued: true, messageId: 'receipt_synth_1', acceptance: 'not_confirmed',
+  });
+  assert.equal(api.queued.size, 1);
+});

@@ -60,13 +60,16 @@ async function brief(ctx, issue, route) {
       if (author.kind === 'thread' ? author.id !== route.captain : author.kind !== 'user' || !route.publishers.has(author.id)) continue;
       if (typeof comment.body !== 'string' || !Object.hasOwn(comment, 'editedAt')) return failure('brief_unverifiable');
       const body = comment.body.replace(/\r\n?/g, '\n').trim();
-      const marked = body === OPEN || body.startsWith(OPEN + '\n');
+      // Markdown hard breaks add spaces before the newline. A withdrawal must
+      // still supersede earlier work. Keep interior formatting intact.
+      const firstLine = body.split('\n', 1)[0];
+      const marked = firstLine.trimEnd() === OPEN;
       if (!marked && comment.editedAt === null) continue;
       const at = timestamp(comment.createdAt);
       if (!Number.isFinite(at) || at > now) return failure('brief_unverifiable');
       if (latest?.at === at) tied = true;
       if (!latest || at > latest.at) {
-        latest = { at, body, marked, edited: comment.editedAt !== null, id: comment.id, kind: author.kind };
+        latest = { at, body, marked, start: firstLine.length + 1, edited: comment.editedAt !== null, id: comment.id, kind: author.kind };
         tied = false;
       }
     }
@@ -78,7 +81,7 @@ async function brief(ctx, issue, route) {
   if (!latest) return result({ code: issue.code, state: { name: issue.state.name }, brief: null });
   if (latest.edited || !latest.marked) return failure('brief_unverifiable');
   const inner = latest.body.endsWith('\n' + CLOSE) ?
-    latest.body.slice(OPEN.length + 1, -(CLOSE.length + 1)).trim() : '';
+    latest.body.slice(latest.start, -(CLOSE.length + 1)).trim() : '';
   if (!inner || inner.length > MAX_BRIEF || inner.includes(OPEN) || inner.includes(CLOSE)) return failure('brief_malformed');
   if (inner !== '[Withdrawn]' && now - latest.at > MAX_AGE) return failure('brief_expired');
   return result({
@@ -101,12 +104,14 @@ const upstreamKey = async (label, projectId, threadId, issueCode, clientKey) =>
 
 function receipt(data, destination) {
   if (!record(data) || (Object.hasOwn(data, 'status') && data.status !== 'queued') ||
+    (Object.hasOwn(data, 'queued') && data.queued !== true) ||
     (Object.hasOwn(data, 'threadId') && data.threadId !== destination) ||
     (Object.hasOwn(data, 'id') && Object.hasOwn(data, 'messageId') && data.id !== data.messageId)) return null;
   if (isId(data.id) && typeof data.deduped === 'boolean') return { messageId: data.id, deduped: data.deduped };
   if (data.status === 'queued' && isId(data.messageId) &&
     (!Object.hasOwn(data, 'deduped') || typeof data.deduped === 'boolean')) {
-    return { messageId: data.messageId, deduped: data.deduped === true };
+    return Object.hasOwn(data, 'deduped') ?
+      { messageId: data.messageId, deduped: data.deduped } : { messageId: data.messageId };
   }
   return null;
 }

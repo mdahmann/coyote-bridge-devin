@@ -1,34 +1,45 @@
 # Bridge / Devin
 
-**002 · Coyote Bridge**
+**002 · Coyote Bridge** &nbsp; / &nbsp; [Bridge / Capy](https://github.com/mdahmann/coyote-bridge-capy) &nbsp; / &nbsp; [Install](INSTALL.md)
 
-Different agents. Shared context.
+Send a Devin Bot one Capy issue brief. Get its answer back in the right captain’s queue. The rest of the issue history stays private.
 
-Give a Devin Bot the brief for a Capy issue and route the result back to the right captain. The captain still decides what to do with it.
+This self-hosted MCP bridge gives a Bot two tools. You decide when to start the Bot. The captain decides whether to accept its work.
 
-**Independent integration. Not affiliated with or endorsed by Capy or Cognition.**
+![A captain publishes a review question on LMP-1. The Bot reads it through the bridge and queues a result. Replaying the same revision leaves one message for review.](docs/handoff.svg)
 
-![A captain publishes a brief; the bot reads it and queues a result back through the bridge.](docs/handoff.svg)
+## Try a handoff locally
 
-## Start here
+With Node 22.13 or newer, run these commands from a checkout of this repository.
 
-1. Publish an external task brief on the issue if the Bot needs context.
-2. Give the Bot a bounded task in its existing Devin conversation. Publishing the brief does not start a Bot.
-3. Ask the Bot to send one result to the issue's captain. A queue receipt is not delivery or acceptance: the captain checks the result and records its disposition.
+```sh
+npm ci --ignore-scripts
+npm run demo
+```
 
-For a direct request without an issue, the Bot can route the handback by project ID only if the operator has enabled project-only handbacks for that Bot and project.
+The demo builds the Worker and runs it in memory. It uses a scripted Bot, a simulated Capy inbox and throwaway credentials. No accounts or API keys required.
 
-## What it does
+Watch the receipt ID. When the Bot sends the same answer twice with the same revision key, you’ll see the same ID twice and **one queued message**. Then the bridge refuses an unrelated issue. When the captain withdraws the brief, the next read returns no task. The queued answer remains available for review.
 
-| Tool | What comes back |
+## Use it with a Bot
+
+1. **Publish the brief.** A captain or authorized publisher adds a [marked comment](INSTALL.md#use-the-two-tools) to an allowed Capy issue.
+2. **Ask Devin.** In the Bot’s existing conversation, give it the issue code and a specific job. Publishing a brief alone won’t start a run.
+3. **Review the answer.** The Bot sends its result back to the mapped captain. A queue receipt tells you the result was queued. The captain checks the work and records the decision separately.
+
+| Tool | What crosses the bridge |
 | --- | --- |
-| `capy_issue_get` | A known issue's code, state name, and newest verifiable published task brief, if there is one. No issue description, attachments or comment history. |
-| `capy_message_send` | A confirmed queue receipt, if available, for one result sent to the mapped captain. |
+| `capy_issue_get` | The issue code, state and newest verified external brief, if available. No description, attachments or comment history. |
+| `capy_message_send` | One result for the mapped captain and, when confirmed, a queue receipt. Sending by project alone requires an explicit grant. |
 
-No issue creation or updates, issue listing, Bot launch, schedules, wake integration, or automatic dispatch. Both tools have been tested with synthetic data only. A hosted installation and a connection to a real Devin Bot are not yet verified.
+Here’s a sample prompt for the fictional issue in the demo.
 
-## Setup and status
+> Read the external brief for LMP-1. If the brief is missing or the read fails, stop. Otherwise, check the retry condition and send one finding back to the captain using LMP-1 and revision key `review-r1`. Leave the code unchanged.
 
-See [Install the bridge](INSTALL.md) for configuration and local verification, [Security](SECURITY.md) for limits and recovery, and [Contract provenance](docs/PROVENANCE.md) for the three upstream operations.
+## Status
 
-Original bridge code and documentation are available under the [MIT licence](LICENSE). Dependencies retain their [own licences and notices](docs/PROVENANCE.md#dependency-attributions).
+The tests exercise the bundled Worker locally against synthetic data. A hosted installation and a real Devin Bot connection still need verification. This bridge cannot list or edit issues, launch Bots, schedule work or wake a conversation.
+
+[Installation and verification](INSTALL.md) · [Security boundaries](SECURITY.md) · [API and dependency sources](docs/PROVENANCE.md) · [MIT license](LICENSE)
+
+Independent community project. Neither Capy nor Cognition sponsors or endorses it.
