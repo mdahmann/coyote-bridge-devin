@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="214" viewBox="0 0 880 214" role="img" aria-labelledby="title desc">
+  <title id="title">Bridge / Devin handoff</title>
+  <desc id="desc">A captain publishes a brief for a Bot to read through the bridge. The Bot queues a result back; the captain decides whether to accept it.</desc>
+  <rect width="880" height="214" rx="18" fill="#f1f3f0"/>
+  <g font-family="system-ui, sans-serif" fill="#1f3028">
+    <text x="36" y="40" font-size="13" font-weight="650" letter-spacing="2">002 / HANDOFF</text>
+    <g fill="#fff" stroke="#c8d3c9">
+      <rect x="36" y="65" width="176" height="106" rx="12"/>
+      <rect x="352" y="65" width="176" height="106" rx="12"/>
+      <rect x="668" y="65" width="176" height="106" rx="12"/>
+    </g>
+    <g font-size="20" font-weight="650" text-anchor="middle">
+      <text x="124" y="111">Capy captain</text>
+      <text x="440" y="111">Bridge / Devin</text>
+      <text x="756" y="111">Devin Bot</text>
+    </g>
+    <g font-size="13" text-anchor="middle" fill="#435d50">
+      <text x="124" y="135">Checks the result</text>
+      <text x="440" y="135">Scopes and routes</text>
+      <text x="756" y="135">Works on request</text>
+      <text x="282" y="100">Brief</text>
+      <text x="598" y="100">Brief</text>
+      <text x="282" y="154">Queued result</text>
+      <text x="598" y="154">Result</text>
+    </g>
+  </g>
+  <g fill="none" stroke="#4b7561" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M224 112h116m-7-6 7 6-7 6m207-6h116m-7-6 7 6-7 6"/>
+    <path d="M340 135H224m7-6-7 6 7 6m425-6H540m7-6-7 6 7 6"/>
+  </g>
+</svg>

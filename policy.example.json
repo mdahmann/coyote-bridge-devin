@@ -1,0 +1,20 @@
+{
+  "clients": [
+    {
+      "id": "robin",
+      "digestBinding": "BRIDGE_BOT_ROBIN_SHA256",
+      "expiresAt": "2030-01-01T00:00:00Z",
+      "revoked": true,
+      "projectIds": ["project_lantern"]
+    }
+  ],
+  "routes": [
+    {
+      "projectId": "project_lantern",
+      "captainThreadId": "thread_lantern_keeper",
+      "publisherUserIds": ["actor_lantern_coordinator"],
+      "issueCodes": ["LMP-1"]
+    }
+  ],
+  "deniedIssues": ["LMP-3"]
+}
