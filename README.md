@@ -16,7 +16,7 @@ Give a Devin Bot the brief for a Capy issue and route the result back to the rig
 2. Give the Bot a bounded task in its existing Devin conversation. Publishing the brief does not start a Bot.
 3. Ask the Bot to send one result to the issue's captain. A queue receipt is not delivery or acceptance: the captain checks the result and records its disposition.
 
-For a direct request without an issue, the Bot can route the handback by an allowed project ID instead.
+For a direct request without an issue, the Bot can route the handback by project ID only if the operator has enabled project-only handbacks for that Bot and project.
 
 ## What it does
 

@@ -16,21 +16,22 @@ const result = (data, isError = false) => ({
 });
 const failure = (code, extras) => result({ error: { code, ...extras } }, true);
 
-function routeAllowed(ctx, projectId, code) {
-  if (!ctx.client.allowed.has(projectId)) return false;
+function issueInScope(ctx, projectId, code) {
+  const grant = ctx.client.grants.get(projectId);
+  if (!grant) return false;
   const route = ctx.policy.routes.get(projectId);
-  if (!code) return true;
   const assigned = ctx.policy.assignedIssues.get(code);
-  return (!assigned || assigned === projectId) && (!route.issues || route.issues.has(code));
+  return (!assigned || assigned === projectId) &&
+    (!route.issues || route.issues.has(code)) && (!grant.issues || grant.issues.has(code));
 }
 
 async function issueAllowed(ctx, code) {
   const requested = code.toUpperCase();
   const deny = { error: 'issue_not_permitted' };
-  if (ctx.policy.denied.has(requested) || ![...ctx.client.allowed].some(project => routeAllowed(ctx, project, requested))) return deny;
+  if (ctx.policy.denied.has(requested) || ![...ctx.client.grants.keys()].some(project => issueInScope(ctx, project, requested))) return deny;
   let issue;
   try { issue = await ctx.api('/issues/' + requested); } catch { return deny; }
-  if (!record(issue) || !isId(issue.projectId) || !routeAllowed(ctx, issue.projectId, requested)) return deny;
+  if (!record(issue) || !isId(issue.projectId) || !issueInScope(ctx, issue.projectId, requested)) return deny;
   if (issue.code !== requested) return { error: 'issue_identity_unverified' };
   return { issue, route: ctx.policy.routes.get(issue.projectId) };
 }
@@ -95,8 +96,8 @@ async function readBrief(ctx, { code }) {
   return brief(ctx, checked.issue, checked.route);
 }
 
-export const upstreamKey = async (label, threadId, clientKey) =>
-  'bridge-' + (await sha256hex(JSON.stringify([label, threadId, clientKey]))).slice(0, 48);
+const upstreamKey = async (label, projectId, threadId, issueCode, clientKey) =>
+  'bridge-' + (await sha256hex(JSON.stringify([label, projectId, threadId, issueCode, clientKey]))).slice(0, 48);
 
 function receipt(data, destination) {
   if (!record(data) || (Object.hasOwn(data, 'status') && data.status !== 'queued') ||
@@ -113,21 +114,26 @@ function receipt(data, destination) {
 async function sendResult(ctx, { code, projectId, threadId, text, clientKey }) {
   if ((code === undefined) === (projectId === undefined)) return failure('routing_source_required');
   if (!text.trim()) return failure('invalid_arguments');
-  let route;
+  let route, issueCode = null, project = projectId;
   if (code !== undefined) {
     const checked = await issueAllowed(ctx, code);
     if (checked.error) return failure(checked.error);
+    issueCode = checked.issue.code;
+    project = checked.issue.projectId;
     route = checked.route;
   } else {
-    if (!routeAllowed(ctx, projectId)) return failure('project_not_permitted');
+    const grant = ctx.client.grants.get(projectId);
+    if (!grant) return failure('project_not_permitted');
+    if (!grant.allowProjectHandback) return failure('project_handback_not_permitted');
     route = ctx.policy.routes.get(projectId);
   }
   if (threadId !== undefined && threadId !== route.captain) return failure('destination_not_permitted');
-  const key = await upstreamKey(ctx.client.label, route.captain, clientKey);
+  const key = await upstreamKey(ctx.client.label, project, route.captain, issueCode, clientKey);
+  const context = issueCode ?? 'direct project handback';
   if (Date.now() >= ctx.client.expires) return failure('connection_expired');
   try {
     const data = await ctx.api('/threads/' + route.captain + '/message', {
-      text: '[Bridge / Devin: ' + ctx.client.label + ']\n\n' + text,
+      text: '[Bridge / Devin: ' + ctx.client.label + ' · ' + context + ']\n\n' + text,
       clientKey: key, delivery: 'queue',
     });
     const confirmed = receipt(data, route.captain);
@@ -148,7 +154,7 @@ const tools = [
   },
   {
     name: 'capy_message_send',
-    description: 'Queue a result to the mapped captain for exactly one issue code or project ID. Reuse the same clientKey for the same result revision and destination. A queue receipt is not acceptance.',
+    description: 'Queue a result to the mapped captain for one verified issue, or one project with direct handbacks enabled for this Bot. Reuse the same clientKey for the same result revision and routing context. A queue receipt is not acceptance.',
     inputSchema: toolSchema({
       code: asString(CODE), projectId: asString(ID), threadId: asString(ID), delivery: { const: 'queue' },
       text: { type: 'string', minLength: 1, maxLength: MAX_MESSAGE }, clientKey: asString(ID),

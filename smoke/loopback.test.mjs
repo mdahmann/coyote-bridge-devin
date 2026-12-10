@@ -50,5 +50,6 @@ test('built Worker serves a full brief-to-queue handoff over loopback with no re
   assert.deepEqual(result, { queued: true, messageId: 'receipt_synth_1', deduped: false, acceptance: 'not_confirmed' });
   assert.deepEqual(outcome(await call('capy_message_send', args)), { ...result, deduped: true });
   assert.equal(api.queued.size, 1);
+  assert.ok(api.writes[0].text.startsWith('[Bridge / Devin: robin · LMP-1]\n\n'));
   assert.deepEqual(diagnostics, []);
 });

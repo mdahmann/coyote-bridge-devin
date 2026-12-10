@@ -37,6 +37,10 @@ function uniqueKeys(text) {
   return true;
 }
 
+function issueSet(value) {
+  return value === '*' ? null : new Set(list(value, 128, code => fits(CODE, code) && code === code.toUpperCase()));
+}
+
 export function configuration(env) {
   try {
     if (typeof env.BRIDGE_POLICY !== 'string' || env.BRIDGE_POLICY.length > 32_768 ||
@@ -51,7 +55,7 @@ export function configuration(env) {
         !fits(ID, route.projectId) || !fits(ID, route.captainThreadId) ||
         routes.has(route.projectId) || destinations.has(route.captainThreadId)) return null;
       const publishers = new Set(list(route.publisherUserIds, 16, v => fits(ID, v)));
-      const issues = route.issueCodes === '*' ? null : new Set(list(route.issueCodes, 128, v => fits(CODE, v) && v === v.toUpperCase()));
+      const issues = issueSet(route.issueCodes);
       for (const code of issues ?? []) {
         if (denied.has(code) || assignedIssues.has(code)) return null;
         assignedIssues.set(code, route.projectId);
@@ -61,20 +65,25 @@ export function configuration(env) {
     }
     const clients = new Map(), bindings = new Set(), digests = new Set();
     for (const entry of list(parsed.clients, 32, record)) {
-      if (!keys(entry, ['id', 'digestBinding', 'expiresAt', 'revoked', 'projectIds']) ||
+      if (!keys(entry, ['id', 'digestBinding', 'expiresAt', 'revoked', 'grants']) ||
         !fits(LABEL, entry.id) || !fits(BINDING, entry.digestBinding) ||
         clients.has(entry.id) || bindings.has(entry.digestBinding) || typeof entry.revoked !== 'boolean') return null;
       const expires = timestamp(entry.expiresAt), digest = env[entry.digestBinding];
       if (!Number.isFinite(expires) || (!entry.revoked && digest === undefined) ||
         (digest !== undefined && (!fits(DIGEST, digest) || digests.has(digest)))) return null;
-      const allowed = new Set(list(entry.projectIds, 32, v => routes.has(v)));
-      if (!allowed.size) return null;
-      clients.set(entry.id, { label: entry.id, digest, revoked: entry.revoked, expires, allowed });
+      const grants = new Map();
+      for (const grant of list(entry.grants, 32, record)) {
+        if (!keys(grant, ['projectId', 'issueCodes', 'allowProjectHandback']) ||
+          !routes.has(grant.projectId) || grants.has(grant.projectId) || typeof grant.allowProjectHandback !== 'boolean') return null;
+        grants.set(grant.projectId, { issues: issueSet(grant.issueCodes), allowProjectHandback: grant.allowProjectHandback });
+      }
+      if (!grants.size) return null;
+      clients.set(entry.id, { label: entry.id, digest, revoked: entry.revoked, expires, grants });
       bindings.add(entry.digestBinding);
       if (digest !== undefined) digests.add(digest);
     }
     for (const routeId of routes.keys()) {
-      if (![...clients.values()].some(client => client.allowed.has(routeId))) return null;
+      if (![...clients.values()].some(client => client.grants.has(routeId))) return null;
     }
     return routes.size && clients.size ? { routes, denied, clients, assignedIssues } : null;
   } catch {

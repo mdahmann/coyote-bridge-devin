@@ -69,15 +69,19 @@ test('fails closed on malformed and inconsistent policy', async t => {
     p => { p.clients[1].digestBinding = p.clients[0].digestBinding; },
     p => { p.clients[0].expiresAt = '2030-02-30T00:00:00Z'; },
     p => { p.clients[0].revoked = 'false'; },
-    p => { p.clients[0].projectIds.push('unknown_project'); },
-    p => { p.clients[0].projectIds.push(p.clients[0].projectIds[0]); },
+    p => { p.clients[0].grants[0].projectId = 'unknown_project'; },
+    p => { p.clients[0].grants.push(p.clients[0].grants[0]); },
+    p => { p.clients[0].grants[0].issueCodes.push('LMP-1'); },
+    p => { delete p.clients[0].grants[0].issueCodes; },
+    p => { delete p.clients[0].grants[0].allowProjectHandback; },
+    p => { p.clients[0].grants[0].allowProjectHandback = 'true'; },
     p => { p.routes[1].projectId = p.routes[0].projectId; },
     p => { p.routes[1].captainThreadId = p.routes[0].captainThreadId; },
     p => { p.routes[0].publisherUserIds.push(coordinator); },
     p => { p.routes[1].issueCodes = ['LMP-1']; },
     p => { p.routes[0].issueCodes = ['LMP-3']; },
     p => { p.routes[0].issueCodes = ['lmp-1']; },
-    p => { p.clients[0].projectIds = [projects[0]]; },
+    p => { p.clients[0].grants.pop(); },
     p => { p.tools = ['anything']; },
   ]) {
     const env = environment(change);
@@ -154,6 +158,48 @@ test('reads only the canonical issue in an allowed project and never resolves de
   api.reads.set('/issues/LMP-1', { code: 'LMP-1' });
   assert.equal(errorCode(await read(env)), 'issue_not_permitted');
   assert.ok(!api.calls.includes(commentsPath));
+});
+
+test('intersects the issue allowance for each Bot with the route, for both tools', async t => {
+  const api = fakeApi(t), env = environment();
+  for (const [code, options] of [
+    ['LMP-4', { token: tokens[1] }],
+    ['LMP-5', undefined],
+    ['LMP-9', undefined],
+    ['LMP-3', undefined],
+  ]) {
+    assert.equal(errorCode(await read(env, code, options)), 'issue_not_permitted');
+    assert.equal(errorCode(await send(env, { code }, options)), 'issue_not_permitted');
+  }
+  assert.deepEqual(api.calls, []);
+  assert.equal(outcome(await read(env, 'LMP-4')).code, 'LMP-4');
+  assert.equal(outcome(await send(env, { code: 'LMP-4' })).queued, true);
+  assert.equal(outcome(await read(env, 'LMP-1', { token: tokens[1] })).code, 'LMP-1');
+  assert.equal(outcome(await send(env, { code: 'LMP-1' }, { token: tokens[1] })).queued, true);
+  const routeWildcard = environment(p => { p.routes[0].issueCodes = '*'; });
+  assert.equal(errorCode(await read(routeWildcard, 'LMP-4', { token: tokens[1] })), 'issue_not_permitted');
+  const clientWildcard = environment(p => { p.clients[0].grants[0].issueCodes = '*'; });
+  assert.equal(errorCode(await send(clientWildcard, { code: 'LMP-9' })), 'issue_not_permitted');
+  const bothWildcard = environment(p => { p.clients[0].grants[1].issueCodes = '*'; });
+  assert.equal(outcome(await read(bothWildcard, 'ORC-1')).code, 'ORC-1');
+});
+
+test('project-only handback requires a separate opt-in for that Bot and route', async t => {
+  const api = fakeApi(t), baseline = environment();
+  assert.equal(errorCode(await send(baseline, { projectId: projects[0] })), 'project_handback_not_permitted');
+  assert.equal(errorCode(await send(baseline, { projectId: projects[0] }, { token: tokens[1] })), 'project_handback_not_permitted');
+  assert.equal(errorCode(await send(baseline, { projectId: projects[1] }, { token: tokens[1] })), 'project_not_permitted');
+  assert.deepEqual(api.calls, []);
+  const opted = environment(p => {
+    p.clients[0].grants[0].allowProjectHandback = true;
+    p.clients[0].grants[0].issueCodes = [];
+  });
+  assert.equal(errorCode(await send(opted, { projectId: projects[0], threadId: captains[1] })), 'destination_not_permitted');
+  assert.equal(errorCode(await send(opted, { code: 'LMP-1' })), 'issue_not_permitted');
+  assert.equal(outcome(await send(opted, { projectId: projects[0] })).queued, true);
+  assert.equal(errorCode(await send(opted, { projectId: projects[0] }, { token: tokens[1] })), 'project_handback_not_permitted');
+  assert.equal(api.writes[0].destination, captains[0]);
+  assert.ok(api.writes[0].text.startsWith('[Bridge / Devin: robin · direct project handback]\n\n'));
 });
 
 test('returns only code, state and the authorized fresh brief, including on legacy MCP', async t => {
@@ -250,7 +296,7 @@ test('refuses partial HTTP and oversized upstream replies without returning upst
 });
 
 test('routes only the selected issue or permitted project to its mapped captain', async t => {
-  const api = fakeApi(t), env = environment();
+  const api = fakeApi(t), env = environment(p => { p.clients[0].grants[0].allowProjectHandback = true; });
   for (const [args, error] of [
     [{}, 'routing_source_required'],
     [{ code: 'LMP-1', projectId: projects[0] }, 'routing_source_required'],
@@ -270,25 +316,29 @@ test('routes only the selected issue or permitted project to its mapped captain'
   await send(env, { code: 'LMP-1', delivery: 'queue' });
   await send(env, { projectId: projects[1], threadId: captains[1] });
   assert.deepEqual(api.writes.map(write => write.destination), captains);
-  assert.ok(api.writes[0].text.startsWith('[Bridge / Devin: robin]\n\n'));
+  assert.ok(api.writes[0].text.startsWith('[Bridge / Devin: robin · LMP-1]\n\n'));
   assert.deepEqual(Object.keys(api.writes[0]).sort(), ['clientKey', 'delivery', 'destination', 'text']);
 });
 
-test('queue receipt is separately reported, retries dedupe, and client or destination namespaces do not collide', async t => {
-  const api = fakeApi(t), env = environment();
+test('queue receipt is separate; idempotency isolates clients, destinations, verified issues and project-only handbacks', async t => {
+  const api = fakeApi(t), env = environment(p => { p.clients[0].grants[0].allowProjectHandback = true; });
   const first = outcome(await send(env, { code: 'LMP-1' }));
   assert.deepEqual(first, { queued: true, messageId: 'receipt_synth_1', deduped: false, acceptance: 'not_confirmed' });
-  assert.deepEqual(outcome(await send(env, { projectId: projects[0] })), { ...first, deduped: true });
+  assert.deepEqual(outcome(await send(env, { code: 'lmp-1', threadId: captains[0] })), { ...first, deduped: true });
   assert.notEqual(outcome(await send(env, { code: 'LMP-1' }, { token: tokens[1] })).messageId, first.messageId);
+  const anotherIssue = outcome(await send(env, { code: 'LMP-4' }));
+  assert.notEqual(anotherIssue.messageId, first.messageId);
+  assert.equal(anotherIssue.deduped, false);
+  assert.ok(api.writes[3].text.startsWith('[Bridge / Devin: robin · LMP-4]\n\n'));
+  assert.notEqual(outcome(await send(env, { projectId: projects[0] })).messageId, first.messageId);
   assert.notEqual(outcome(await send(env, { projectId: projects[1] })).messageId, first.messageId);
-  assert.equal(api.queued.size, 3);
+  assert.equal(api.queued.size, 5);
   assert.equal(api.writes[0].clientKey, api.writes[1].clientKey);
-  assert.notEqual(api.writes[0].clientKey, api.writes[2].clientKey);
-  assert.notEqual(api.writes[0].clientKey, api.writes[3].clientKey);
+  assert.equal(new Set(api.writes.map(write => write.clientKey)).size, 5);
 });
 
 test('ambiguous upstream sends never report acceptance or auto-retry; same-key retry recovers a receipt', async t => {
-  const api = fakeApi(t), env = environment(), args = { projectId: projects[0] };
+  const api = fakeApi(t), env = environment(), args = { code: 'LMP-1' };
   for (const adapt of [
     () => Response.json({}),
     () => Response.json({ id: 'receipt_fake', deduped: 'true' }),

@@ -11,11 +11,16 @@ const upstreamKey = randomBytes(32).toString('base64url');
 export const now = Date.now();
 export const policy = {
   clients: [
-    { id: 'robin', digestBinding: bindings[0], expiresAt: new Date(now + 60 * 60 * 1000).toISOString(), revoked: false, projectIds: projects },
-    { id: 'wren', digestBinding: bindings[1], expiresAt: new Date(now + 60 * 60 * 1000).toISOString(), revoked: false, projectIds: [projects[0]] },
+    { id: 'robin', digestBinding: bindings[0], expiresAt: new Date(now + 60 * 60 * 1000).toISOString(), revoked: false, grants: [
+      { projectId: projects[0], issueCodes: ['LMP-1', 'LMP-2', 'LMP-4', 'LMP-9'], allowProjectHandback: false },
+      { projectId: projects[1], issueCodes: ['ORC-1'], allowProjectHandback: true },
+    ] },
+    { id: 'wren', digestBinding: bindings[1], expiresAt: new Date(now + 60 * 60 * 1000).toISOString(), revoked: false, grants: [
+      { projectId: projects[0], issueCodes: ['LMP-1'], allowProjectHandback: false },
+    ] },
   ],
   routes: [
-    { projectId: projects[0], captainThreadId: captains[0], publisherUserIds: [coordinator], issueCodes: ['LMP-1', 'LMP-2'] },
+    { projectId: projects[0], captainThreadId: captains[0], publisherUserIds: [coordinator], issueCodes: ['LMP-1', 'LMP-2', 'LMP-4', 'LMP-5'] },
     { projectId: projects[1], captainThreadId: captains[1], publisherUserIds: [], issueCodes: '*' },
   ],
   deniedIssues: ['LMP-3'],
@@ -53,6 +58,8 @@ export function fakeApi(t) {
   api.reads.set('/issues/LMP-1', issue());
   api.reads.set('/issues/LMP-1/comments', { items: [] });
   api.reads.set('/issues/LMP-2', issue('LMP-2', projects[1]));
+  api.reads.set('/issues/LMP-4', issue('LMP-4'));
+  api.reads.set('/issues/LMP-4/comments', { items: [] });
   api.reads.set('/issues/ORC-1', issue('ORC-1', projects[1]));
   api.reads.set('/issues/ORC-1/comments', { items: [] });
   t.mock.method(globalThis, 'fetch', async (input, init) => {
