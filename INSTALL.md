@@ -2,9 +2,11 @@
 
 ## Local verification
 
-Use Node 22.13 or newer. From a Git checkout, install the locked packages and run the checks.
+Use Node 22.13 or newer. Clone the canonical repository, install the locked packages and run the checks. If you already have a checkout, run the last two commands from its root.
 
 ```sh
+git clone https://github.com/withcoyote/devin-mcp-bridge.git
+cd devin-mcp-bridge
 npm ci --ignore-scripts
 npm run verify
 ```
