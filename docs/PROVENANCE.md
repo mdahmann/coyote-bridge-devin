@@ -22,4 +22,4 @@ The pinned npm tarballs for the runtime dependencies and the build dependencies 
 | `esbuild@0.25.12` | `LICENSE.md` | Build only; ships in the installed npm package, not in the Worker |
 | `@esbuild/darwin-x64@0.25.12` | None in this platform tarball; declared MIT | Build only; not in the Worker |
 
-The bundle also retains dependency banners in `dist/worker.js.LEGAL.txt`. This inventory does not grant a licence for the standalone bridge. The operator must confirm rights to the extracted source and select a distribution licence before publication.
+The bundle also retains dependency banners in `dist/worker.js.LEGAL.txt`. The [MIT licence](../LICENSE) applies to original bridge code and documentation only; it does not replace the terms for third-party dependencies. The build copies it to `dist/LICENSE`.

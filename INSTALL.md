@@ -1,6 +1,6 @@
 # Install Bridge / Devin
 
-This candidate is for review. Start with a local build and synthetic smoke, not a hosted deployment or a real Bot connection.
+Start with a local build and synthetic smoke. A hosted install and a real Bot connection have not been verified.
 
 ```sh
 npm ci
@@ -11,6 +11,8 @@ shasum -a 256 -c MANIFEST.sha256
 ```
 
 Use Node 22.13 or newer. The smoke makes loopback HTTP requests to the built Worker, replaces its upstream fetch with an in-memory fixture, and generates throwaway credentials. It does not use Wrangler, Cloudflare, Capy, or Devin accounts.
+
+If you copy the built Worker, keep `dist/LICENSE`, `dist/THIRD_PARTY_NOTICES.txt` and `dist/worker.js.LEGAL.txt` alongside it.
 
 ## Configure a new installation
 

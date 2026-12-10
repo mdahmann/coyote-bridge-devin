@@ -25,8 +25,10 @@ For a direct request without an issue, the Bot can route the handback by project
 | `capy_issue_get` | A known issue's code, state name, and newest verifiable published task brief, if there is one. No issue description, attachments or comment history. |
 | `capy_message_send` | A confirmed queue receipt, if available, for one result sent to the mapped captain. |
 
-No issue creation or updates, issue listing, Bot launch, schedules, wake integration, or automatic dispatch. The private candidate exercises both tools with synthetic data and no live services. It has not been deployed or connected to a real Bot.
+No issue creation or updates, issue listing, Bot launch, schedules, wake integration, or automatic dispatch. Both tools have been tested with synthetic data only. A hosted installation and a connection to a real Devin Bot are not yet verified.
 
 ## Setup and status
 
 See [Install the bridge](INSTALL.md) for configuration and local verification, [Security](SECURITY.md) for limits and recovery, and [Contract provenance](docs/PROVENANCE.md) for the three upstream operations.
+
+Original bridge code and documentation are available under the [MIT licence](LICENSE). Dependencies retain their [own licences and notices](docs/PROVENANCE.md#dependency-attributions).
