@@ -1,6 +1,6 @@
 # Bridge / Devin
 
-**002 · Coyote Bridge** · [Bridge / Capy](https://github.com/mdahmann/coyote-bridge-capy)
+**002 · Coyote Bridge** · [Bridge / Capy](https://github.com/withcoyote/capy-mcp-bridge)
 
 Give a Devin Bot a scoped Capy issue brief and route its result back to the right captain. Self-hosted MCP, two tools, no broad issue-history access.
 
@@ -11,6 +11,8 @@ Give a Devin Bot a scoped Capy issue brief and route its result back to the righ
 Node.js 22.13+; no accounts or API keys needed.
 
 ```sh
+git clone https://github.com/withcoyote/devin-mcp-bridge.git
+cd devin-mcp-bridge
 npm ci --ignore-scripts
 npm run demo
 ```
@@ -38,7 +40,7 @@ Read [AGENTS.md](AGENTS.md) for the handoff protocol and safety boundaries. No i
 
 ## Status
 
-Local synthetic tests and demo cover the bundled Worker. A real hosted connection to a Devin Bot still needs verification.
+This is a source-only release. Local synthetic tests and the demo cover the bundled Worker. A hosted installation and a connection to a real Devin Bot have not been verified.
 
 [Security](SECURITY.md) · [API and dependency provenance](docs/PROVENANCE.md) · [MIT license](LICENSE)
 
